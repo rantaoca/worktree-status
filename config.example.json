@@ -1,0 +1,9 @@
+{
+  "talkingNowMinutes": 30,
+  "fetchMinutes": 5,
+  "repos": ["~/Documents/SomeRepo"],
+  "perRepo": {
+    "~/Documents/SomeRepo": { "base": "main", "extraBranches": ["tests", "staging"] }
+  },
+  "editor": "code"
+}

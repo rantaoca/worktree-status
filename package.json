@@ -1,0 +1,11 @@
+{
+  "name": "worktree-bar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A SwiftBar menu bar monitor for Claude chats and git worktrees.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test 'test/*.test.js'"
+  },
+  "engines": { "node": ">=20" }
+}
