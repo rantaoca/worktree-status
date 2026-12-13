@@ -67,7 +67,7 @@ test('transcript tail: last user/assistant time, newest cwd, cut-off lines skipp
   assert.equal(info.lastMessageAt, Date.parse('2026-12-12T10:05:00.000Z'));
   assert.equal(info.cwd, '/new');
   assert.equal(info.gitBranch, 'feat');
-  assert.deepEqual(s.parseTranscriptTail(''), { lastMessageAt: null, cwd: null, gitBranch: null, pendingToolAt: null, pendingTool: null });
+  assert.deepEqual(s.parseTranscriptTail(''), { lastMessageAt: null, cwd: null, gitBranch: null, pendingTools: [], pendingToolAt: null, pendingTool: null });
 });
 
 test('transcripts are found across project folders and re-read only when they change', (t) => {
@@ -108,6 +108,10 @@ test('transcript tail: the newest tool call with no result is pending', () => {
   let t = s.parseTranscriptTail([prompt, useA, useB, resA, extra].join('\n'));
   assert.equal(t.pendingTool, 'AskUserQuestion');
   assert.equal(t.pendingToolAt, Date.parse('2026-12-12T10:00:02Z'));
+  assert.deepEqual(t.pendingTools.map((x) => x.name), ['AskUserQuestion']);
+  // Both still running: both pending, newest first.
+  t = s.parseTranscriptTail([prompt, useA, useB].join('\n'));
+  assert.deepEqual(t.pendingTools.map((x) => x.name), ['AskUserQuestion', 'Bash']);
   t = s.parseTranscriptTail([prompt, useA, useB, resA, resB, done].join('\n'));
   assert.equal(t.pendingToolAt, null);
   // An unanswered call before the user's newest prompt doesn't count.

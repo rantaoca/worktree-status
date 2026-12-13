@@ -76,3 +76,17 @@ test('desktop chat links are only made from real chat ids', () => {
   assert.equal(desktopChatUrl('local_x; rm -rf'), null);
   assert.equal(desktopChatUrl(null), null);
 });
+
+test('a row shows the chat name first, then the branch (faded)', () => {
+  const { rowParts, rowLine } = require('../lib/render');
+  const wt = { path: '/r/app/.claude/worktrees/fix-scroll', isMain: false, branch: 'claude/fix-scroll', git: { branch: 'claude/fix-scroll' } };
+  const withChat = { chat: { name: 'Chat scrolls to newest' }, worktree: wt, list: 'talking', workingHere: 0 };
+  assert.deepEqual(rowParts(withChat, 0), { primary: 'Chat scrolls to newest', secondary: 'claude/fix-scroll' });
+  const line = rowLine({ ...withChat, activity: 'working', level: 'dirty' }, 20, 0).replace(/\x1b\[[0-9;]*m/g, '');
+  assert.ok(line.indexOf('Chat scrolls') < line.indexOf('claude/fix-scroll'));
+  // No chat: the worktree folder, then the branch and how long the work has sat.
+  const noChat = { chat: null, worktree: wt, list: 'notSaved', since: 0, workingHere: 0 };
+  assert.deepEqual(rowParts(noChat, 2 * HOUR), { primary: 'fix-scroll', secondary: 'claude/fix-scroll · 2 hours' });
+  // A chat outside any repo has no branch.
+  assert.deepEqual(rowParts({ chat: { name: 'Plan' }, worktree: null, path: '/u/Documents', workingHere: 0 }, 0), { primary: 'Plan', secondary: '' });
+});

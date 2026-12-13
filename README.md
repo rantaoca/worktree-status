@@ -8,8 +8,9 @@ that answers two questions at a glance:
    pushed), even when no chat is open there?
 
 It works with any git repo. It reads Claude's files and runs read-only git
-commands; it never writes to `~/.claude` or changes a repo, except `git fetch`
-(which you can turn off). Nothing leaves your Mac except those fetches.
+commands; it never changes a repo, except `git fetch` (which you can turn off).
+Nothing leaves your Mac except those fetches. The one change it makes to
+`~/.claude` is at install: two hook entries (see below).
 
 For now it follows **Claude desktop app chats only**; terminal chats are ignored.
 
@@ -23,13 +24,15 @@ For now it follows **Claude desktop app chats only**; terminal chats are ignored
 
 ## The dropdown
 
-- **Talking now:** chats that are working, waiting for you, or had a message in
-  the last 30 minutes (a setting).
-- **Not saved:** worktrees with unsafe work and no chat talking there, conflicts
-  first, then the oldest unsaved work first.
-- **Quiet ▸:** everything else, so nothing disappears.
+Rows are grouped by project: one header per repo (or per folder, for a chat
+outside any repo), with that project's chats and worktrees under it. Projects
+with a chat waiting for you come first, then working ones, then ones with
+unsaved work. A row shows if its chat is working, waiting for you or had a
+message in the last 30 minutes (a setting), or if its worktree has unsaved
+work. Everything else is under **Quiet ▸**, grouped the same way.
 
-Each row: `[what Claude is doing]  [worktree]  [chat title]  [git state]`.
+Each row: `[what Claude is doing]  [worktree]  [chat title]  [git state]`. The
+worktree is its folder name, or the branch for the repo's main checkout.
 
 Left: `!` waiting for you · `⠿` working · `•` open but resting · nothing: no open chat.
 
@@ -50,6 +53,10 @@ chat is doing, dev servers running from the worktree, branch and base branch,
 how far behind the base it is, whether the work is in the base yet, the last
 commit, other chats in the worktree, and Finder, Terminal, editor and copy actions.
 
+**Hide this chat** (in a chat's hover menu) takes a chat out of the rows and the
+menu bar; its worktree's git state still shows. Hidden chats are listed under
+**Hidden chats ▸** at the bottom; click one to show it again.
+
 ## Install
 
 ```sh
@@ -63,8 +70,21 @@ Open SwiftBar once, pick a plugin folder and turn on its launch at login. Then:
 ```
 
 This symlinks `worktree-bar.js` into SwiftBar's plugin folder (so edits to the
-code take effect without copying) and writes a default config. It needs Node at
-`/opt/homebrew/bin/node` (`brew install node`).
+code take effect without copying), adds the hooks below, and writes a default
+config. It needs Node at `/opt/homebrew/bin/node` (`brew install node`).
+
+### The hooks
+
+The desktop app doesn't record a permission prompt in its session files, so
+`install.sh` adds two entries to `~/.claude/settings.json` (after saving a copy
+as `settings.json.bak-worktree-bar`): a `PermissionRequest` hook, and a
+`Notification` hook that acts only on permission prompts. Both run
+`hooks/hook.js`, which writes the time of the prompt to
+`~/.local/state/worktree-bar/hooks/<session>.json` and prints nothing, so it
+never answers a prompt. The chat counts as waiting until its transcript moves
+on (approved, denied, interrupted, or a new message). Your other hooks are kept;
+the entries are marked `WORKTREE_BAR_HOOK=1` so uninstall removes only them.
+Chats started before the hooks were installed fall back to a guess (below).
 
 ## Uninstall
 
@@ -72,7 +92,8 @@ code take effect without copying) and writes a default config. It needs Node at
 ./install.sh --uninstall
 ```
 
-This removes the symlink, `~/.config/worktree-bar/` and `~/.local/state/worktree-bar/`.
+This removes the hooks from `~/.claude/settings.json`, the symlink,
+`~/.config/worktree-bar/` and `~/.local/state/worktree-bar/`.
 
 ## Settings
 
@@ -86,6 +107,7 @@ optional; see `config.example.json`.
 | `repos` | none | repos to watch even with no chat seen in them |
 | `perRepo` | none | per repo: `base` branch to compare with, `extraBranches` to report (`on tests ✓ · staging ✗`) |
 | `editor` | `$VISUAL` | command for "Open in editor", such as `code` |
+| `hiddenChats` | none | session ids of hidden chats (set by Hide / unhide in the menu) |
 
 Repos are found from the folders chats run in, plus `repos`, plus repos seen
 before (kept in `~/.local/state/worktree-bar/state.json`, with the last chats of
@@ -107,11 +129,14 @@ dependencies) keeps everything in memory:
 
 ## Known limits
 
-- **"Waiting for you" is inferred.** The desktop app doesn't record permission
-  prompts in the session file; the chat just stays busy. A busy chat counts as
-  waiting when its last tool call has had no result for 8 seconds, its
-  transcripts haven't grown, and no shell command was started for the call. A
-  slow tool that runs no shell (a long web fetch or MCP call) can show `!` briefly.
+- **Without the hook, "waiting for you" is a guess.** For a chat the hook
+  doesn't cover (started before install), a busy chat counts as waiting when its
+  last tool call has had no result for 8 seconds, its transcripts haven't grown,
+  and no shell command was started for the call. A slow tool that runs no shell
+  (a long web fetch or MCP call) can show `!` briefly.
+- After you approve a prompt for a tool that runs no shell command, `!` stays
+  until that tool finishes.
+- A question Claude asks you (AskUserQuestion) shows as waiting after 2 seconds.
 - It reads Claude Code's undocumented internal files and an undocumented
   `claude://` link; a Claude update may change them. It fails quietly: a row
   loses its symbol rather than showing an error.

@@ -1,7 +1,9 @@
 #!/bin/sh
 # Install Worktree Bar into SwiftBar's plugin folder (a symlink, so edits to
-# the code take effect without copying), and write a default config if none
-# exists. `./install.sh --uninstall` removes the symlink, config and state.
+# the code take effect without copying), add its permission-prompt hooks to
+# ~/.claude/settings.json (backed up first), and write a default config if
+# none exists. `./install.sh --uninstall` removes the symlink, the hooks,
+# the config and the state.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +14,7 @@ state_dir="$HOME/.local/state/worktree-bar"
 plugin_dir=$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null || true)
 
 if [ "${1:-}" = "--uninstall" ]; then
+  [ -x "$node" ] && "$node" "$here/hooks/settings.js" uninstall
   if [ -n "$plugin_dir" ] && [ -L "$plugin_dir/worktree-bar.js" ]; then
     rm "$plugin_dir/worktree-bar.js"
     echo "Removed $plugin_dir/worktree-bar.js"
@@ -39,6 +42,9 @@ fi
 chmod +x "$here/worktree-bar.js"
 ln -sfn "$here/worktree-bar.js" "$plugin_dir/worktree-bar.js"
 echo "Linked $plugin_dir/worktree-bar.js -> $here/worktree-bar.js"
+
+# Hooks that tell the menu bar when a chat shows a permission prompt.
+"$node" "$here/hooks/settings.js" install
 
 "$node" -e 'if (require(process.argv[1]).writeDefaultConfig()) console.log("Wrote a default config to ~/.config/worktree-bar/config.json")' "$here/lib/store.js"
 
